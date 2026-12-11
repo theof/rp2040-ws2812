@@ -21,8 +21,10 @@ DmxInput dmxInput;
 #define DMX_START_CHANNEL 50
 #define DMX_START_CODE 0
 
-//XXX: the number of channels sent by the dmx emitter MUST be exactly this
-#define DMX_NUM_CHANNELS 500
+// Receive slots only up to the last channel the pixels use: the frame then ends there,
+// whatever the sender's frame length (pataboite sends 510 slots, the grandshlag node 512).
+// buffer[0] is the start code, buffer[n] is channel n.
+#define DMX_LAST_CHANNEL (DMX_START_CHANNEL + PX_NUM * 3 - 1)
 
 typedef uint64_t i64;
 typedef int32_t i32;
@@ -34,7 +36,7 @@ typedef uint16_t u16;
 typedef uint8_t u8;
 
 
-volatile uint8_t dmx_buffer[DMXINPUT_BUFFER_SIZE(DMX_START_CHANNEL, DMX_NUM_CHANNELS)];
+volatile uint8_t dmx_buffer[DMXINPUT_BUFFER_SIZE(DMX_LAST_CHANNEL)];
 uint8_t dmx_buffer_copy[sizeof(dmx_buffer) / sizeof(*dmx_buffer)];
 
 static void hexdump(void *data, size_t n) {
@@ -123,7 +125,7 @@ int main() {
 
 	// setup dmx
 	gpio_pull_up(DMX_GPIO_PIN);
-	dmxInput.begin(DMX_GPIO_PIN, DMX_START_CHANNEL, DMX_NUM_CHANNELS, pio=pio1, false);
+	dmxInput.begin(DMX_GPIO_PIN, DMX_LAST_CHANNEL, pio1);
 
 	// setup gpio
 	gpio_init(PICO_DEFAULT_LED_PIN);
@@ -133,6 +135,8 @@ int main() {
 	while (1) {
 	    // Wait for next DMX packet
 		dmxInput.read(dmx_buffer);
+		if (dmx_buffer[0] != DMX_START_CODE)
+			continue; // not dimmer data (RDM, text, ...)
 		dmx_frame_count++;
 		gpio_put(PICO_DEFAULT_LED_PIN, dmx_frame_count % 2);
 

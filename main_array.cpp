@@ -13,16 +13,17 @@
 
 DmxInput dmxInput;
 #define DMX_GPIO_PIN 8
+// receive slots up to the last channel we use: the frame ends there, whatever the sender's length
+#define DMX_LAST_CHANNEL (DMX_START_CHANNEL + DMX_NUM_CHANNELS - 1)
 
-volatile uint8_t dmx_buffer[DMXINPUT_BUFFER_SIZE(DMX_START_CHANNEL, DMX_NUM_CHANNELS)];
-float dmx_buffer_smooth[DMXINPUT_BUFFER_SIZE(DMX_START_CHANNEL, DMX_NUM_CHANNELS)];
+volatile uint8_t dmx_buffer[DMXINPUT_BUFFER_SIZE(DMX_LAST_CHANNEL)];
+float dmx_buffer_smooth[DMXINPUT_BUFFER_SIZE(DMX_LAST_CHANNEL)];
 
 static void hexdump(void *data, size_t n) {
 	unsigned char *str = (unsigned char*)data;
 
-	for (size_t i = 0; i < n; i+=4) {
-		printf("%u %u %u %u\n", str[i], str[i+1], str[i + 2], str[i + 3]);
-	}
+	for (size_t i = 0; i < n; i++)
+		printf("%u%c", str[i], (i % 4 == 3 || i == n - 1) ? '\n' : ' ');
 }
 
 static uint32_t buffers[2][NUM_PIXELS];
@@ -138,7 +139,7 @@ int main() {
     sem_init(&reset_delay_complete_sem, 1, 1); // initially posted so we don't block first time
 	gpio_pull_up(DMX_GPIO_PIN);
     dma_init(pio, sm);
-	dmxInput.begin(DMX_GPIO_PIN, DMX_START_CHANNEL, DMX_NUM_CHANNELS, pio=pio1, false);
+	dmxInput.begin(DMX_GPIO_PIN, DMX_LAST_CHANNEL, pio1);
 	dmxInput.read_async(dmx_buffer, dmx_callback);
 
     while (1) {

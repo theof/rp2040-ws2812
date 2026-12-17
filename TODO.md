@@ -6,9 +6,7 @@ _Updated 2026-12-11 on dell7450_
 Receive DMX from both pataboite (510 channels) and the grandshlag node (512 channels). The old Pico-DMX only accepted one fixed frame length.
 
 ## State
-- `lib/Pico-DMX` is now a real submodule: DmxCore/Pico-DMX at c967b45, the version grandshlag-hw uses. It used to be a gitlink with no `.gitmodules`, so fresh clones got an empty folder.
-- Both firmwares are ported to the new API and receive only up to the last channel they use, so a frame ends there whatever the sender's length. `firmware_dmx2pixel` skips frames whose start code is not 0.
-- Both build. Not yet tested on hardware.
+- Both firmwares are ported to DmxCore Pico-DMX (`git log`, and AGENTS.md for how they receive). Both build. Not yet tested on hardware.
 
 ## Next
 - [ ] Flash `firmware_dmx2pixel` and test reception with pataboite (510 channels, retrocompatibility).

@@ -6,7 +6,7 @@ _Updated 2026-12-11 on dell7450_
 Receive DMX from both pataboite (510 channels) and the grandshlag node (512 channels). The old Pico-DMX only accepted one fixed frame length.
 
 ## State
-- Both firmwares are ported to DmxCore Pico-DMX (`git log`, and AGENTS.md for how they receive). Both build. Not yet tested on hardware.
+- Both firmwares are ported to DmxCore Pico-DMX (`git log`, and README.md for how they receive). Both build. Not yet tested on hardware.
 
 ## Next
 - [ ] Flash `firmware_dmx2pixel` and test reception with pataboite (510 channels, retrocompatibility).

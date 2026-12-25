@@ -223,248 +223,209 @@ static void pattern_solid_breathe(u8 *buffer, u64 t, float *dmx_channels) {
 	prev_t = t;
 }
 
-
-static void pattern_demo(u8 *buffer, u64 t, float *dmx_channels) {
-	static float cursor = 0;
-	float x;
-	float y;
-	blank_screen(buffer);
-
-	cursor = t / 1000.;
-    for (uint i = 0; i < PIXELS_X; ++i) {
-		for (uint j = 0; i < PIXELS_Y; ++j) {
-			x = i / (float)PIXELS_X;
-		}
+#ifdef DONOTCOMPILE
+static void pattern_sine_update_current_wave_params(wave_t *wave, float *dmx_channels, bool *dmx_chan_changed) {
+	if (dmx_chan_changed[0])
+		(void)0;
+	if (dmx_chan_changed[1]) {
+		wave->color_hue = dmx_channels[2];
 	}
-}
-
-
-static void did_dmx_channels_change(bool *dmx_channels_changed, float *dmx_channels) {
-	static float dmx_channels_prev[DMX_NUM_CHANNELS];
-	dmx_channels += DMX_START_CHANNEL;
-
-	printf("\n");
-
-	for (int i = 0; i < DMX_NUM_CHANNELS; i++) {
-		dmx_channels_changed[i] = (fabsf(dmx_channels_prev[i] - dmx_channels[i]) > 0.00001) ? true : false;
+	if (dmx_chan_changed[2]) {
+		wave->spread = dmx_channels[3];
 	}
-	memcpy(dmx_channels_prev, dmx_channels, DMX_NUM_CHANNELS * sizeof(*dmx_channels));
-}
-
-static void pattern_sine_update_current_wave_params(wave_t *wave, float *dmx_channels, bool const *dmx_chan_changed, bool hardcore_mode, u32 meta) {
-	if (!hardcore_mode) {
-		if (dmx_chan_changed[0])
-			wave->waveform = dmx_channels[1];
-		if (dmx_chan_changed[1]) {
-			wave->color_hue = dmx_channels[2];
-		}
-		if (dmx_chan_changed[2]) {
-			wave->spread = dmx_channels[3];
-		}
-		if (dmx_chan_changed[3]) {
-			wave->zoom.x = dmx_channels[4];
-		}
-		if (dmx_chan_changed[4]) {
-			wave->freq = dmx_channels[5];
-		}
-	} else {
-		wave->color_hue = -1.;
-		if (meta == 0) {
-			if (dmx_chan_changed[1]) {
-				wave->color.r = dmx_channels[2];
-			}
-			if (dmx_chan_changed[2]) {
-				wave->color.g = dmx_channels[3];
-			}
-			if (dmx_chan_changed[3]) {
-				wave->color.b = dmx_channels[4];
-			}
-		}
-		else if (meta == 1) {
-			if (dmx_chan_changed[1]) {
-				wave->waveform = dmx_channels[2];
-			}
-			if (dmx_chan_changed[2]) {
-				wave->spread = dmx_channels[3];
-			}
-			if (dmx_chan_changed[3]) {
-				wave->freq = dmx_channels[4];
-			}
-		}
-		else if (meta == 2) {
-			if (dmx_chan_changed[1]) {
-				wave->zoom.x = dmx_channels[2];
-			}
-			if (dmx_chan_changed[2]) {
-				wave->zoom.y = dmx_channels[3];
-			}
-			if (dmx_chan_changed[3]) {
-				wave->offset.x = dmx_channels[4];
-			}
-			if (dmx_chan_changed[4]) {
-				wave->offset.y = dmx_channels[5];
-			}
-		}
-		else if (meta == 3) {
-			if (dmx_chan_changed[1]) {
-				(void)0;
-			}
-		}
+	if (dmx_chan_changed[3]) {
+		wave->zoom.x = dmx_channels[4];
 	}
-}
-
-static void pattern_sine_draw_wave(u8 *buffer, wave_t *wave) {
-	float x;
-	float fx;
-	float y;
-	float diff;
-	float lum;
-	u32 color;
-	
-	for (uint i = 0; i < PIXELS_X; i++) {
-		for (uint j = 0; j < PIXELS_Y; j++) {
-			x = wave->cursor;
-			x += i * (wave->zoom.x / DMX_MAX_VALUE) * 1.5;
-			//x += (wave->offset.x / DMX_MAX_VALUE - 0.5) * 2;
-
-			y = (float)j / (PIXELS_Y - 1) * 1;
-			//y += ((wave->offset.y) / DMX_MAX_VALUE - 0.5) * 2);
-
-			fx = (cos(x) + 1) / 2;
-
-			if (fx < y) {
-				diff = y - fx;
-			}
-			else {
-				diff = fx - y;
-			}
-
-			lum = (1. - diff * ((DMX_MAX_VALUE -1 - wave->spread) / 5)); 
-			if (lum >= 0.1) {
-				if (wave->color_hue >= 0.) {
-					color = hsv_u32(360 * wave->color_hue / DMX_MAX_VALUE, 100, 100 * lum);
-				} else {
-					color = urgb_u32(wave->color.r * lum, wave->color.g * lum, wave->color.b * lum);
-					if (wave->invert_color) {
-						color = (color) ? 0 : urgb_u32(0xff, 0xff, 0xff);
-					}
-				}
-				put_pixel_xy(buffer, i, j, color);
-			}
-		}
+	if (dmx_chan_changed[4]) {
+		wave->freq = dmx_channels[5];
 	}
+	//TODO: Hardcore mode
 }
+#endif
 
 const u32 meta_colors[] = {
-	0x00ff00,
-	0x0000ff,
-	0xff0000,
-	0xffffff,
-};
-
-static wave_t easy_wave = {
+	0x001000,
+	0x000010,
+	0x100000,
+	0x101000,
+	0x101010,
 };
 
 static u64 ui_shown_ts = 0;
-#define META_SYSTEM 3
-static void pattern_sine(u8 *buffer, u64 t, float *dmx_channels, bool hardcore_mode) {
+
+static void simple_sine(u8 *buffer, u64 t, float *dmx_channels) {
+	// fader 0: color
+	// fader 1: spread
+	// fader 2: speed
+	// fader 3: zoom x
+	// fader 4: zoom y
+	// fader y: symetry
+	static wave_t wave = {
+		.cursor = 0.,
+		.spread = 0.1,
+		.freq = 0.,
+		.amplitude = 1.,
+		.color_cursor = 0.2,
+	};
 	static u64 prev_t = 0;
-	static wave_t waves[6] = {{
-		.zoom = {
-			.x = 89.,
-			.y = 0.,
-		},
-		.spread = 165.,
-		.freq = 90.
-	}};
-	static int n_waves = sizeof(waves) / sizeof(*waves);
-	bool dmx_chan_changed[DMX_NUM_CHANNELS];
-	static bool const all_dmx_chan_changed[] = {true, true, true, true, true, true};
-	u32 color;
-	static wave_t *current_wave_edit = &waves[0];
-	static wave_t *wave;
-	static bool changing_current_wave = false;
-
-	did_dmx_channels_change(dmx_chan_changed, dmx_channels);
-	for (int i = 0; i < DMX_NUM_CHANNELS; i++) {
-		if (dmx_chan_changed[i] && i != 1)
-			changing_current_wave = false;
-	}
-	
-	uint meta_state = dmx_channels[1] / (DMX_MAX_VALUE / 4);
-
-	current_wave_edit->invert_color = false;
-	if (meta_state == META_SYSTEM) {
-		if (dmx_chan_changed[1]) {
-			u8 current_wave_edit_index = (int)(dmx_channels[2] / DMX_MAX_VALUE * 6);
-			current_wave_edit = &waves[current_wave_edit_index];
-			changing_current_wave = true;
-		}
-		if (changing_current_wave)
-			current_wave_edit->invert_color = (time_us_64() / 500000) % 2;
-	}
-	pattern_sine_update_current_wave_params(
-		(hardcore_mode) ? current_wave_edit : &easy_wave,
-		dmx_channels,
-		(hardcore_mode) ? dmx_chan_changed : all_dmx_chan_changed,
-		hardcore_mode,
-		meta_state
-	);
-
+	float color_speed = float(dmx_channels[1]) / float(DMX_MAX_VALUE);
+	wave.spread = float(dmx_channels[2]) / float(DMX_MAX_VALUE);
+	if ((wave.spread) < 0.02)
+		wave.spread = 0.02;
+	float speed = dmx_channels[3] / float(DMX_MAX_VALUE);
+	wave.freq = float(dmx_channels[4]) / float(DMX_MAX_VALUE);
+	wave.amplitude = float(dmx_channels[5]) / float(DMX_MAX_VALUE);
+	float symetry = float(dmx_channels[6]) / float(DMX_MAX_VALUE);
 	blank_screen(buffer);
-	if (hardcore_mode) {
-		for (int wave_i = 0; wave_i < n_waves; wave_i++) {
-			wave = &waves[wave_i];
-			wave->cursor += (((float)(t - prev_t)) / 10000) * faster_edge(wave->freq / 256.);
-			pattern_sine_draw_wave(buffer, wave);
-		}
-	}
-	else {
-		wave = &easy_wave;
-		wave->cursor += (((float)(t - prev_t)) / 10000) * faster_edge(wave->freq / 256.);
-		pattern_sine_draw_wave(buffer, wave);	
-	}
 
-	// draw UI
-	if (hardcore_mode) {
-		if (dmx_chan_changed[0]) {
-			ui_shown_ts = time_us_64();
-		}
-#define UI_SHOWN_TIMEOUT 1500000
-		if (ui_shown_ts + UI_SHOWN_TIMEOUT > time_us_64()) {
-			color = meta_colors[meta_state];
-			for (uint j = 0; j < PIXELS_Y; j++) {
-				put_pixel_xy(buffer, 0, j, color);
-				put_pixel_xy(buffer, PIXELS_X - 1, j, color);
+	speed *= speed;
+	wave.cursor += (((float)(t - prev_t)) / 1000000) * speed * 2;
+
+	wave.color_cursor += ((float)(t - prev_t)) / 1000000 * color_speed;
+	float color_hue = (sin(wave.color_cursor) + 1) / 2.;
+	
+	float x;
+	float y;
+	float ni;
+	float nj;
+
+	float fx;
+
+	float diff;
+	float val;
+	u32 color;
+	for (uint i = 0; i < PIXELS_X; i++) {
+		ni = float((PIXELS_X - 1) - i) / float(PIXELS_X - 1);
+		for (uint j = 0; j < PIXELS_Y; j++) {
+			nj = float(j) / float(PIXELS_Y - 1);
+
+			// symetry
+			if (symetry < 1./4.) {
+				;
 			}
-			for (uint i = 1; i < PIXELS_X - 1; i++) {
-				put_pixel_xy(buffer, i, 0, color);
-				put_pixel_xy(buffer, i, PIXELS_Y - 1, color);
+			else if (symetry < 2. / 4.) {
+				if (ni > 0.5)
+					ni = 0.5 - (ni - 0.5);
 			}
+			else if (symetry < 3. / 4.) {
+				if (nj > 0.5)
+					nj = 0.5 - (nj - 0.5);
+			}
+			else {
+				if (ni > 0.5)
+					ni = 0.5 - (ni - 0.5);
+				if (nj > 0.5)
+					nj = 0.5 - (nj - 0.5);
+			}
+
+			x = wave.cursor + ni * 1.5 * wave.freq;
+			fx = (cos(x * 6.28) * wave.amplitude + 1) / 2.;
+			diff = (fx < nj) ? nj - fx : fx - nj;
+			if (diff > wave.spread || wave.spread == 0.)
+				val = 0;
+			else
+				val = 1. - diff / wave.spread;
+			color = hsv_u32(360. * color_hue * (0.8 + val / 5), 100., 100 * val);
+			put_pixel_xy(buffer, i, j, color);
+
 		}
 	}
 
 	prev_t = t;
 }
 
-static void pattern_sine_easy(u8 *buffer, u64 t, float *dmx_channels) {
-	pattern_sine(buffer, t, dmx_channels, false);
-}
+#ifdef DONOTCOMPILE
+static void pattern_sine(u8 *buffer, u64 t, float *dmx_channels) {
+	static u64 prev_t = 0;
+	static float prev_meta = -1.;
+	static wave_t first_wave = {
+		.cursor = 0.,
+		.spread = 255.,
+		.color_hue = 255.,
+	};
+	static wave_t second_wave = {
+		.cursor = 0.
+	};
+	static wave_t *waves[] = {&first_wave, &second_wave};
+	wave_t *wave;
+	static int n_waves = 2;
 
-static void pattern_sine_hard(u8 *buffer, u64 t, float *dmx_channels) {
-	pattern_sine(buffer, t, dmx_channels, true);
+	bool dmx_chan_changed[DMX_NUM_CHANNELS] = {
+		true, true, true, true, true, true
+	};
+	u32 color;
+	float x;
+	float fx;
+	float y;
+	float diff;
+	float lum;
+
+	pattern_sine_update_current_wave_params(&first_wave, dmx_channels, dmx_chan_changed);
+
+	blank_screen(buffer);
+	for (int wave_i = 0; wave_i < n_waves; wave_i++) {
+		wave = waves[wave_i];
+		wave->cursor += (((float)(t - prev_t)) / 10000) * faster_edge(wave->freq / 256.);
+		
+		for (uint i = 0; i < PIXELS_X; i++) {
+			for (uint j = 0; j < PIXELS_Y; j++) {
+				x = wave->cursor + i * 1.5 * (wave->zoom.x / DMX_MAX_VALUE);
+				fx = (cos(x) + 1) / 2;
+				y = (float)j / (PIXELS_Y - 1);
+
+				if (fx < y) {
+					diff = y - fx;
+				}
+				else {
+					diff = fx - y;
+				}
+
+				lum = (1. - diff * ((DMX_MAX_VALUE -1 - wave->spread) / 5)); 
+				if (lum > 0) {
+					color = hsv_u32(360 * wave->color_hue / DMX_MAX_VALUE, 100, 100 * lum);
+					int addition = 1;
+					if (addition)
+						add_pixel_xy(buffer, i, j, color);
+					else
+						put_pixel_xy(buffer, i, j, color);
+				}
+			}
+		}
+	}
+
+	// draw UI
+	float meta = dmx_channels[1];
+	if (prev_meta >= 0 && prev_meta != meta) {
+		ui_shown_ts = time_us_64();
+	}
+#define UI_SHOWN_TIMEOUT 1500000
+	uint meta_state = dmx_channels[1] / (DMX_MAX_VALUE / 5);
+	uint meta_i;
+	if (ui_shown_ts + UI_SHOWN_TIMEOUT > time_us_64()) {
+		for (uint j = 0; j < PIXELS_Y; j++) {
+			meta_i = j / (PIXELS_Y / 5);
+			color = meta_colors[meta_i];
+			put_pixel_xy(buffer, 0, j, color);
+			put_pixel_xy(buffer, PIXELS_X - 1, j, color);
+		}
+	}
+
+	prev_meta = meta;
+	prev_t = t;
 }
+#endif
 
 const struct {
 	pattern pat;
 	const char *name;
 } pattern_table[] = {
 		{pattern_blank,  "Blank"},
-//        {pattern_solid,  "White"},
+        {pattern_snakes,  "Snakes!"},
         {pattern_random,  "Random data"},
-//		{pattern_demo, "demo"},
-        {pattern_sine_hard, "Sine hardcore mon gars"},
-        {pattern_sine_easy, "Sine ez"},
+        {pattern_sparkle, "Sparkles"},
+        {pattern_greys,   "Greys"},
+        {pattern_solid,  "Solid!"},
+//        {pattern_sine, "Sine"},
 		{pattern_solid_breathe, "Solid Breathe"},
 };
 
@@ -477,6 +438,6 @@ void draw(uint8_t *buffer, volatile u8 *dmx_buffer, float *dmx_buffer_smooth) {
 
 	printf("pattern index: %d\ndmx buffer: %d\n", pattern_index, dmx_buffer[6]);
 	printf("pattern: %s\n", pattern_table[pattern_index].name);
-	pattern_table[pattern_index].pat(buffer, time_us_64(), dmx_buffer_smooth);
+	simple_sine(buffer, time_us_64(), dmx_buffer_smooth);
 	printf("draw time %d us\n", (u32)(time_us_64() - draw_start));
 }

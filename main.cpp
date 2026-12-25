@@ -83,44 +83,26 @@ void output_dma(void *src) {
 	dma_channel_start(DMA_CHANNEL);
 }
 
-static bool new_dmx_input = false;
 void dmx_callback(DmxInput *input) {
 	printf("new dmx frame received on pin %d! ts: %llu\n", input->pin(), time_us_64());
 	hexdump((void*)dmx_buffer, sizeof(dmx_buffer));
-	new_dmx_input = true;
 }
-
-#define SMOOTHING_STEPS 3
 
 void smooth_dmx_buffer() {
 	static int init = 1;
-	static float chan_steps[DMX_NUM_CHANNELS];
-	static int n_step = 0;
-	float diff;
+	float step;
 
-	irq_set_enabled(DMA_IRQ_0, false); //prevent concurrent access to new_dmx_input
-	if (new_dmx_input) {
-		new_dmx_input = false;
-		if (init) {
-			memcpy(dmx_buffer_smooth, (void*)dmx_buffer, sizeof(dmx_buffer));
-			init = 0;
-			return;
-		}
-		n_step = SMOOTHING_STEPS;
-		for (int i = 0; i < DMX_NUM_CHANNELS; i++) {
-			diff = dmx_buffer[DMX_START_CHANNEL + i] - dmx_buffer_smooth[DMX_START_CHANNEL + i];
-			chan_steps[i] = diff / SMOOTHING_STEPS;
-		}
+	if (init) {
+		memcpy(dmx_buffer_smooth, (void*)dmx_buffer, sizeof(dmx_buffer));
+		init = 0;
 	}
-	irq_set_enabled(DMA_IRQ_0, true);
-	if (n_step-- > 0) {
-		for (int i = 0; i < DMX_NUM_CHANNELS; i++) {
-			dmx_buffer_smooth[i + DMX_START_CHANNEL] += chan_steps[i];
-		}
-	} else if (n_step-- == 0) {
-		//reach the target value
+	else {
 		for (int i = DMX_START_CHANNEL; i < DMX_START_CHANNEL + DMX_NUM_CHANNELS; i++) {
-			dmx_buffer_smooth[i] = dmx_buffer[i];
+			dmx_buffer_smooth[i] += ((i16)dmx_buffer[i] - (i16)dmx_buffer_smooth[i]);
+			if (dmx_buffer_smooth[i] < 0.)
+				dmx_buffer_smooth[i] = 0.;
+			else if (dmx_buffer_smooth[i] > 255)
+				dmx_buffer_smooth[i] = 255.;
 		}
 	}
 }

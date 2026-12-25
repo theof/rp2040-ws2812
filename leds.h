@@ -38,16 +38,11 @@ typedef struct {
 
 typedef struct {
 	float cursor;
-
 	// below values in dmx range
-	vec2_t	zoom;
-	vec2_t	offset;
-	float	waveform;
 	float	spread;
 	float	freq;
-	color_t	color;
-	float	color_hue;
-	bool 	invert_color;
+	float	amplitude;
+	float	color_cursor;
 } wave_t;
 
 static const color_t nice_skin_color = {
